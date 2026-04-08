@@ -1,11 +1,1320 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>PakePlus</title>
-    </head>
-    <body>
-        Hello World
-    </body>
-</html>
+<html lang="zh-CN"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>照片水印添加工具</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    
+    <!-- 配置Tailwind自定义颜色和字体 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3B82F6',
+                        secondary: '#10B981',
+                        neutral: '#64748B',
+                        dark: '#1E293B',
+                        light: '#F8FAFC'
+                    },
+                    fontFamily: {
+                        inter: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .shadow-soft {
+                box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            }
+            .transition-custom {
+                transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            }
+            .scale-hover {
+                @apply hover:scale-105 transition-all duration-300;
+            }
+        }
+    </style>
+</head>
+<body class="font-inter bg-gray-50 text-dark min-h-screen flex flex-col">
+    <!-- 顶部导航 -->
+    <header class="bg-white shadow-sm py-4 px-6 md:px-12">
+        <div class="container mx-auto flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <i class="fa fa-compress text-primary text-2xl"></i>
+                <h1 class="text-xl md:text-2xl font-bold text-black">
+                    照片水印添加工具 v0.41
+                </h1>
+            </div>
+            <a href="http://www.max252.cn/" target="_blank" class="text-sm text-primary hover:text-primary/80 transition-custom hidden md:block">
+                <i class="fa fa-home mr-1"></i>返回首页
+            </a>
+        </div>
+    </header>
+
+    <!-- 主要内容区 -->
+    <main class="flex-grow container mx-auto p-4 md:p-8 lg:p-12">
+        <!-- 上传区域 -->
+        <section class="mb-10">
+            <div id="upload-container" class="bg-white rounded-xl shadow-soft p-6 md:p-8 border-2 border-dashed border-gray-200 hover:border-primary transition-custom">
+                <div class="flex flex-col items-center justify-center text-center">
+                    <i class="fa fa-cloud-upload text-5xl text-primary mb-4"></i>
+                    <h2 class="text-xl font-semibold mb-2">上传图片</h2>
+                    <p class="text-neutral mb-6 max-w-md">支持JPG、PNG等格式，可批量上传最多100张图片，所有处理均在浏览器中完成</p>
+                    
+                    <label for="file-upload" class="bg-primary hover:bg-primary/90 text-white font-medium py-3 px-8 rounded-lg cursor-pointer transition-custom scale-hover flex items-center">
+                        <i class="fa fa-file-image-o mr-2"></i>选择图片
+                    </label>
+                    <input id="file-upload" type="file" accept="image/*" multiple="" class="hidden">
+                    
+                    <p id="file-name" class="mt-4 text-sm text-neutral hidden"></p>
+                    <button id="reset-upload" class="mt-4 text-neutral hover:text-red-500 transition-custom hidden">
+                        <i class="fa fa-times-circle mr-1"></i> 重新选择
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 压缩设置区域 -->
+        <section id="compression-settings" class="mb-10 hidden">
+            <div class="bg-white rounded-xl shadow-soft p-6 md:p-8">
+                <h2 class="text-xl font-semibold mb-6 flex items-center">
+                    <i class="fa fa-sliders text-primary mr-2"></i>压缩设置
+                </h2>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <!-- 质量设置 -->
+                    <div>
+                        <label for="quality" class="block text-sm font-medium text-gray-700 mb-2">
+                            压缩质量: <span id="quality-value">100</span>%
+                        </label>
+                        <input type="range" id="quality" min="1" max="100" value="100" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary">
+                        <p class="text-xs text-neutral mt-1">数值越低，压缩率越高，画质可能下降越明显</p>
+                    </div>
+                    
+                    <!-- 输出格式 -->
+                    <div>
+                        <label for="output-format" class="block text-sm font-medium text-gray-700 mb-2">
+                            输出格式
+                        </label>
+                        <select id="output-format" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-custom">
+                            <option value="jpeg">JPEG</option>
+                            <option value="png">PNG</option>
+                            <option value="webp">WebP (现代格式)</option>
+                        </select>
+                        <p class="text-xs text-neutral mt-1">选择压缩后的图片格式</p>
+                    </div>
+                </div>
+                
+                <!-- 文字水印设置 -->
+                <div class="mt-8 border-t pt-8">
+                    <h3 class="text-lg font-semibold mb-4 flex items-center">
+                        <i class="fa fa-tint text-primary mr-2"></i>文字水印设置
+                    </h3>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- 水印文字输入 -->
+                        <div class="col-span-1 md:col-span-2">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">水印文字</label>
+                            <div class="grid grid-cols-1 gap-2">
+                                <input type="text" id="watermark-text-1" placeholder="第一行文字" value="Crazy Mr.Fei" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-custom">
+                                <input type="text" id="watermark-text-2" placeholder="第二行文字（可选）" value="NIKON ℤ 9" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-custom">
+                                <input type="text" id="watermark-text-3" placeholder="第三行文字（可选）" value="NIKKOR ℤ 70-200 F / 2.8 VR S" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-custom">
+                                <input type="text" id="watermark-text-4" placeholder="第四行文字（可选）" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-custom">
+                            </div>
+                        </div>
+                        
+                        <!-- 水印颜色 -->
+                        <div>
+                            <label for="watermark-color" class="block text-sm font-medium text-gray-700 mb-2">
+                                文字颜色
+                            </label>
+                            <select id="watermark-color" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-custom">
+                                <option value="#FFFFFF">白色</option>
+                                <option value="#000000">黑色</option>
+                                <option value="#808080">灰色</option>
+                            </select>
+                        </div>
+                        
+                        <!-- 水印大小 -->
+                        <div>
+                            <label for="watermark-size" class="block text-sm font-medium text-gray-700 mb-2">
+                                文字大小: <span id="watermark-size-value">2</span>
+                            </label>
+                            <input type="range" id="watermark-size" min="1" max="5" value="2" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary">
+                            <div class="flex justify-between text-xs text-neutral mt-1">
+                                <span>小</span>
+                                <span>大</span>
+                            </div>
+                        </div>
+                        
+                        <!-- 水印阴影 -->
+                        <div>
+                            <label for="watermark-shadow" class="block text-sm font-medium text-gray-700 mb-2">
+                                阴影强度: <span id="watermark-shadow-value">5</span>%
+                            </label>
+                            <input type="range" id="watermark-shadow" min="0" max="10" value="5" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary">
+                            <div class="flex justify-between text-xs text-neutral mt-1">
+                                <span>无</span>
+                                <span>强</span>
+                            </div>
+                        </div>
+                        
+                        <!-- 文字水印位置 -->
+                        <div class="col-span-1 md:col-span-2">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">文字水印位置</label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <button type="button" data-position="top-left" class="watermark-position-btn p-2 border border-gray-300 rounded-lg hover:border-primary hover:bg-primary/5 transition-custom">左上</button>
+                                <button type="button" data-position="top-center" class="watermark-position-btn p-2 border border-gray-300 rounded-lg hover:border-primary hover:bg-primary/5 transition-custom">中上</button>
+                                <button type="button" data-position="top-right" class="watermark-position-btn p-2 border border-gray-300 rounded-lg hover:border-primary hover:bg-primary/5 transition-custom">右上</button>
+                                <button type="button" data-position="middle-left" class="watermark-position-btn p-2 border border-gray-300 rounded-lg hover:border-primary hover:bg-primary/5 transition-custom">左中</button>
+                                <button type="button" data-position="middle-center" class="watermark-position-btn p-2 border border-gray-300 rounded-lg hover:border-primary hover:bg-primary/5 transition-custom">中间</button>
+                                <button type="button" data-position="middle-right" class="watermark-position-btn p-2 border border-gray-300 rounded-lg hover:border-primary hover:bg-primary/5 transition-custom">右中</button>
+                                <button type="button" data-position="bottom-left" class="watermark-position-btn p-2 border border-gray-300 rounded-lg hover:border-primary hover:bg-primary/5 transition-custom active bg-primary/10 border-primary">左下</button>
+                                <button type="button" data-position="bottom-center" class="watermark-position-btn p-2 border border-gray-300 rounded-lg hover:border-primary hover:bg-primary/5 transition-custom">中下</button>
+                                <button type="button" data-position="bottom-right" class="watermark-position-btn p-2 border border-gray-300 rounded-lg hover:border-primary hover:bg-primary/5 transition-custom">右下</button>
+                            </div>
+                        </div>
+                        
+
+                    </div>
+                    
+                    <!-- 图片水印设置 -->
+                    <div class="mt-8 border-t pt-8">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-lg font-semibold flex items-center">
+                                <i class="fa fa-picture-o text-primary mr-2"></i>图片水印设置
+                            </h3>
+                            <label class="inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="image-watermark-toggle" class="sr-only peer" checked="">
+                                <div class="relative w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                                <span class="ml-3 text-sm font-medium text-gray-700">启用</span>
+                            </label>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <!-- 图片水印上传 -->
+                            <div class="col-span-1 md:col-span-2">
+                                <label class="block text-sm font-medium text-gray-700 mb-2">上传水印图片（PNG格式，带透明背景效果更佳）</label>
+                                <div class="flex items-center">
+                                    <label for="watermark-image-upload" class="bg-primary hover:bg-primary/90 text-white font-medium py-2 px-4 rounded-lg cursor-pointer transition-custom scale-hover flex items-center">
+                                        <i class="fa fa-upload mr-2"></i>选择图片
+                                    </label>
+                                    <input id="watermark-image-upload" type="file" accept="image/*" class="hidden">
+                                    <span id="watermark-image-name" class="ml-4 text-sm text-neutral"></span>
+                                    <button id="remove-watermark-image" class="ml-4 text-red-500 hover:text-red-700 transition-custom hidden">
+                                        <i class="fa fa-times"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <!-- 图片水印大小 -->
+                            <div>
+                                <label for="watermark-image-size" class="block text-sm font-medium text-gray-700 mb-2">
+                                    图片大小: <span id="watermark-image-size-value">5</span>
+                                </label>
+                                <input type="range" id="watermark-image-size" min="1" max="10" value="5" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary">
+                                <div class="flex justify-between text-xs text-neutral mt-1">
+                                    <span>小</span>
+                                    <span>大</span>
+                                </div>
+                            </div>
+                            
+                            <!-- 图片水印边距 -->
+                            <div>
+                                <label for="watermark-image-margin" class="block text-sm font-medium text-gray-700 mb-2">
+                                    边缘距离: <span id="watermark-image-margin-value">10</span>%
+                                </label>
+                                <input type="range" id="watermark-image-margin" min="1" max="20" value="10" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary">
+                                <div class="flex justify-between text-xs text-neutral mt-1">
+                                    <span>近</span>
+                                    <span>远</span>
+                                </div>
+                            </div>
+                            
+                            <!-- 图片水印透明度 -->
+                            <div>
+                                <label for="watermark-image-opacity" class="block text-sm font-medium text-gray-700 mb-2">
+                                    透明度: <span id="watermark-image-opacity-value">100</span>%
+                                </label>
+                                <input type="range" id="watermark-image-opacity" min="10" max="100" value="100" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary">
+                                <div class="flex justify-between text-xs text-neutral mt-1">
+                                    <span>透明</span>
+                                    <span>不透明</span>
+                                </div>
+                            </div>
+                            
+                            <!-- 图片水印位置 -->
+                            <div class="col-span-1 md:col-span-2">
+                                <label class="block text-sm font-medium text-gray-700 mb-2">图片水印位置</label>
+                                <div class="grid grid-cols-3 gap-2">
+                                    <button type="button" data-position="top-left" class="watermark-image-position-btn p-2 border border-gray-300 rounded-lg hover:border-primary hover:bg-primary/5 transition-custom">左上</button>
+                                    <button type="button" data-position="top-center" class="watermark-image-position-btn p-2 border border-gray-300 rounded-lg hover:border-primary hover:bg-primary/5 transition-custom">中上</button>
+                                    <button type="button" data-position="top-right" class="watermark-image-position-btn p-2 border border-gray-300 rounded-lg hover:border-primary hover:bg-primary/5 transition-custom active bg-primary/10 border-primary">右上</button>
+                                    <button type="button" data-position="middle-left" class="watermark-image-position-btn p-2 border border-gray-300 rounded-lg hover:border-primary hover:bg-primary/5 transition-custom">左中</button>
+                                    <button type="button" data-position="middle-center" class="watermark-image-position-btn p-2 border border-gray-300 rounded-lg hover:border-primary hover:bg-primary/5 transition-custom">中间</button>
+                                    <button type="button" data-position="middle-right" class="watermark-image-position-btn p-2 border border-gray-300 rounded-lg hover:border-primary hover:bg-primary/5 transition-custom">右中</button>
+                                    <button type="button" data-position="bottom-left" class="watermark-image-position-btn p-2 border border-gray-300 rounded-lg hover:border-primary hover:bg-primary/5 transition-custom">左下</button>
+                                    <button type="button" data-position="bottom-center" class="watermark-image-position-btn p-2 border border-gray-300 rounded-lg hover:border-primary hover:bg-primary/5 transition-custom">中下</button>
+                                    <button type="button" data-position="bottom-right" class="watermark-image-position-btn p-2 border border-gray-300 rounded-lg hover:border-primary hover:bg-primary/5 transition-custom">右下</button>
+                                </div>
+                            </div>
+                        
+
+                    </div>
+                </div>
+                
+                <div class="mt-6 flex justify-center">
+                    <button id="compress-btn" class="bg-secondary hover:bg-secondary/90 text-white font-medium py-3 px-8 rounded-lg transition-custom scale-hover flex items-center">
+                        <i class="fa fa-cog mr-2"></i>开始压缩
+                    </button>
+                </div>
+            </div>
+        </div></section>
+
+        <!-- 图片列表区域 -->
+        <section id="image-list-section" class="mb-10 hidden">
+            <div class="bg-white rounded-xl shadow-soft p-6 md:p-8">
+                <h2 class="text-xl font-semibold mb-6 flex items-center">
+                    <i class="fa fa-th-large text-primary mr-2"></i>图片列表
+                </h2>
+                
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">文件名</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">原图尺寸</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">原图大小</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">压缩后尺寸</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">压缩后大小</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">压缩率</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">状态</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="image-list" class="bg-white divide-y divide-gray-200">
+                            <!-- 图片列表将通过JavaScript动态生成 -->
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="mt-8 flex justify-center">
+                    <button id="download-all-btn" class="bg-primary hover:bg-primary/90 text-white font-medium py-3 px-8 rounded-lg transition-custom scale-hover flex items-center disabled:opacity-50 disabled:cursor-not-allowed" disabled="">
+                        <i class="fa fa-download mr-2"></i>下载所有压缩图片
+                    </button>
+                </div>
+            </div>
+        </section>
+        
+        <!-- 提示信息区域 -->
+        <section id="info-section" class="bg-blue-50 border-l-4 border-primary p-4 rounded-r-lg mb-10 hidden">
+            <div class="flex">
+                <div class="flex-shrink-0">
+                    <i class="fa fa-info-circle text-primary"></i>
+                </div>
+                <div class="ml-3">
+                    <p class="text-sm text-blue-700" id="info-message">
+                        提示信息将显示在这里
+                    </p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 支付宝二维码图片（在页脚横线之上） -->
+    <div class="container mx-auto p-6 text-center">
+        <div class="bg-white rounded-xl shadow-soft p-4 inline-block">
+            <!-- 打赏说明文字 -->
+            <p class="text-sm font-medium text-gray-700 mb-3">本工具免费使用，非常感谢大家用支付宝打赏。</p>
+            <img src="https://p26-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/cb6984b55f804c189a04085c67f6e660.png~tplv-a9rns2rl98-24:720:720.png?lk3s=8e244e95&rcl=202603042221110087F0834EC8E2B2261C&rrcfp=8a172a1a&x-expires=1773238871&x-signature=CYqoY8iHXVYQQWfVVQnUrc45P4U%3D" 
+                 alt="支付宝二维码" 
+                 class="max-w-full h-auto rounded-lg mx-auto"
+                 style="max-width: 200px;">
+        </div>
+    </div>
+
+    <!-- 页脚 -->
+    <footer class="bg-white border-t border-gray-200 py-6 px-6">
+        <div class="container mx-auto text-center">
+            <p class="text-sm text-neutral">本工具免费使用 © 2026 - 沪ICP备18008250号-4 所有图片均在您的浏览器中处理，不会上传到任何服务器</p>
+        </div>
+    </footer>
+
+    <!-- 加载动画 -->
+    <div id="loading-overlay" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white p-6 rounded-lg shadow-lg flex items-center">
+            <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mr-4"></div>
+            <p class="font-medium">正在处理图片...</p>
+        </div>
+    </div>
+
+    <script>
+        // 全局变量
+        let imagesData = []; // 存储所有图片数据
+        let isProcessing = false; // 标记是否正在处理
+        
+        // DOM 元素
+        const fileUpload = document.getElementById('file-upload');
+        const fileName = document.getElementById('file-name');
+        const resetUpload = document.getElementById('reset-upload');
+        const uploadContainer = document.getElementById('upload-container');
+        const compressionSettings = document.getElementById('compression-settings');
+        const imageListSection = document.getElementById('image-list-section');
+        const imageList = document.getElementById('image-list');
+        const infoSection = document.getElementById('info-section');
+        const infoMessage = document.getElementById('info-message');
+        const qualitySlider = document.getElementById('quality');
+        const qualityValue = document.getElementById('quality-value');
+        const outputFormat = document.getElementById('output-format');
+        const compressBtn = document.getElementById('compress-btn');
+        const downloadAllBtn = document.getElementById('download-all-btn');
+        const loadingOverlay = document.getElementById('loading-overlay');
+        
+        // 水印相关DOM元素
+        const watermarkText1 = document.getElementById('watermark-text-1');
+        const watermarkText2 = document.getElementById('watermark-text-2');
+        const watermarkText3 = document.getElementById('watermark-text-3');
+        const watermarkText4 = document.getElementById('watermark-text-4');
+        const watermarkColor = document.getElementById('watermark-color');
+        const watermarkSize = document.getElementById('watermark-size');
+        const watermarkSizeValue = document.getElementById('watermark-size-value');
+        const watermarkShadow = document.getElementById('watermark-shadow');
+        const watermarkShadowValue = document.getElementById('watermark-shadow-value');
+        const watermarkPositionBtns = document.querySelectorAll('.watermark-position-btn');
+        const textWatermarkToggle = document.getElementById('text-watermark-toggle');
+        let selectedWatermarkPosition = 'bottom-left'; // 默认位置
+        
+        // 图片水印相关DOM元素
+        const watermarkImageUpload = document.getElementById('watermark-image-upload');
+        const watermarkImageName = document.getElementById('watermark-image-name');
+        const removeWatermarkImage = document.getElementById('remove-watermark-image');
+        const watermarkImageSize = document.getElementById('watermark-image-size');
+        const watermarkImageSizeValue = document.getElementById('watermark-image-size-value');
+        const watermarkImageOpacity = document.getElementById('watermark-image-opacity');
+        const watermarkImageOpacityValue = document.getElementById('watermark-image-opacity-value');
+        const watermarkImageMargin = document.getElementById('watermark-image-margin');
+        const watermarkImageMarginValue = document.getElementById('watermark-image-margin-value');
+        const watermarkImagePositionBtns = document.querySelectorAll('.watermark-image-position-btn');
+        const imageWatermarkToggle = document.getElementById('image-watermark-toggle');
+        let selectedWatermarkImagePosition = 'top-right'; // 默认位置
+        let watermarkImageData = null; // 存储水印图片数据
+        
+        // 事件监听器
+        fileUpload.addEventListener('change', handleFileUpload);
+        resetUpload.addEventListener('click', resetUploadedFile);
+        qualitySlider.addEventListener('input', updateQualityValue);
+        compressBtn.addEventListener('click', compressAllImages);
+        downloadAllBtn.addEventListener('click', downloadAllCompressedImages);
+        
+        // 水印相关事件监听器
+        watermarkSize.addEventListener('input', updateWatermarkSizeValue);
+        watermarkShadow.addEventListener('input', updateWatermarkShadowValue);
+        
+        // 图片水印相关事件监听器
+        watermarkImageUpload.addEventListener('change', handleWatermarkImageUpload);
+        removeWatermarkImage.addEventListener('click', removeWatermarkImageData);
+        watermarkImageSize.addEventListener('input', updateWatermarkImageSizeValue);
+        watermarkImageOpacity.addEventListener('input', updateWatermarkImageOpacityValue);
+        watermarkImageMargin.addEventListener('input', updateWatermarkImageMarginValue);
+        watermarkImagePositionBtns.forEach(btn => {
+            btn.addEventListener('click', function() {
+                // 移除所有按钮的选中状态
+                watermarkImagePositionBtns.forEach(b => {
+                    b.classList.remove('active', 'bg-primary/10', 'border-primary');
+                });
+                // 添加当前按钮的选中状态
+                this.classList.add('active', 'bg-primary/10', 'border-primary');
+                // 更新选中的位置
+                selectedWatermarkImagePosition = this.dataset.position;
+            });
+        });
+        watermarkPositionBtns.forEach(btn => {
+            btn.addEventListener('click', function() {
+                // 移除所有按钮的选中状态
+                watermarkPositionBtns.forEach(b => {
+                    b.classList.remove('active', 'bg-primary/10', 'border-primary');
+                });
+                // 添加当前按钮的选中状态
+                this.classList.add('active', 'bg-primary/10', 'border-primary');
+                // 更新选中的位置
+                selectedWatermarkPosition = this.dataset.position;
+            });
+        });
+        
+        // 显示质量值
+        function updateQualityValue() {
+            qualityValue.textContent = qualitySlider.value;
+        }
+        
+        // 显示水印大小值
+        function updateWatermarkSizeValue() {
+            watermarkSizeValue.textContent = watermarkSize.value;
+        }
+        
+        // 显示水印阴影值
+        function updateWatermarkShadowValue() {
+            watermarkShadowValue.textContent = watermarkShadow.value;
+        }
+        
+        // 显示图片水印大小值
+        function updateWatermarkImageSizeValue() {
+            watermarkImageSizeValue.textContent = watermarkImageSize.value;
+        }
+        
+        // 显示图片水印透明度值
+        function updateWatermarkImageOpacityValue() {
+            watermarkImageOpacityValue.textContent = watermarkImageOpacity.value;
+        }
+        
+        // 显示图片水印边距值
+        function updateWatermarkImageMarginValue() {
+            watermarkImageMarginValue.textContent = watermarkImageMargin.value;
+        }
+        
+        // 处理水印图片上传
+        function handleWatermarkImageUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            
+            // 检查是否是图片文件
+            if (!file.type.startsWith('image/')) {
+                showInfo('请上传有效的图片文件', 'error');
+                return;
+            }
+            
+            // 读取文件并显示
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const base64Data = event.target.result;
+                
+                // 创建图片对象获取尺寸信息
+                const img = new Image();
+                img.onload = function() {
+                    // 存储水印图片数据
+                    watermarkImageData = {
+                        base64: base64Data,
+                        width: img.width,
+                        height: img.height
+                    };
+                    
+                    // 更新UI
+                    watermarkImageName.textContent = file.name;
+                    watermarkImageName.classList.remove('hidden');
+                    removeWatermarkImage.classList.remove('hidden');
+                    
+                    showInfo('水印图片上传成功', 'info');
+                };
+                img.src = base64Data;
+            };
+            reader.readAsDataURL(file);
+        }
+        
+        // 移除水印图片
+        function removeWatermarkImageData() {
+            watermarkImageUpload.value = '';
+            watermarkImageName.textContent = '';
+            watermarkImageName.classList.add('hidden');
+            removeWatermarkImage.classList.add('hidden');
+            watermarkImageData = null;
+            
+            showInfo('水印图片已移除', 'info');
+        }
+        
+        // 处理文件上传
+        function handleFileUpload(e) {
+            const files = e.target.files;
+            if (!files || files.length === 0) return;
+            
+            // 检查文件数量限制
+            if (files.length > 100) {
+                showInfo('最多只能上传100张图片，请重新选择', 'error');
+                return;
+            }
+            
+            // 清空之前的数据
+            imagesData = [];
+            
+            // 处理每个文件
+            let validFilesCount = 0;
+            
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                
+                // 检查是否是图片文件
+                if (!file.type.startsWith('image/')) {
+                    showInfo(`文件 "${file.name}" 不是有效的图片文件，已跳过`, 'warning');
+                    continue;
+                }
+                
+                validFilesCount++;
+                
+                // 读取文件并获取信息
+                const reader = new FileReader();
+                reader.onload = (function(file) {
+                    return function(event) {
+                        const base64Data = event.target.result;
+                        
+                        // 创建图片对象获取尺寸信息
+                        const img = new Image();
+                        img.onload = function() {
+                            // 存储原始图片数据
+                            const imageData = {
+                                id: `img_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+                                fileName: file.name,
+                                original: {
+                                    base64: base64Data,
+                                    width: img.width,
+                                    height: img.height,
+                                    size: file.size,
+                                    format: file.type.split('/')[1]
+                                },
+                                compressed: null,
+                                status: 'waiting' // waiting, processing, completed, failed
+                            };
+                            
+                            imagesData.push(imageData);
+                            
+                            // 更新UI
+                            updateImageListUI();
+                            
+                            // 如果是最后一个文件
+                            if (imagesData.length === validFilesCount) {
+                                fileName.textContent = `${validFilesCount} 张图片已上传`;
+                                fileName.classList.remove('hidden');
+                                resetUpload.classList.remove('hidden');
+                                compressionSettings.classList.remove('hidden');
+                                imageListSection.classList.remove('hidden');
+                                uploadContainer.classList.remove('border-dashed', 'border-gray-200');
+                                uploadContainer.classList.add('border-primary');
+                                
+                                showInfo(`成功上传 ${validFilesCount} 张图片，请调整压缩设置并点击"开始压缩"`, 'info');
+                            }
+                        };
+                        img.src = base64Data;
+                    };
+                })(file);
+                
+                reader.readAsDataURL(file);
+            }
+            
+            // 如果没有有效的图片文件
+            if (validFilesCount === 0) {
+                showInfo('请上传至少一张有效的图片文件', 'error');
+                resetUploadedFile();
+                return;
+            }
+        }
+        
+        // 重置上传
+        function resetUploadedFile() {
+            fileUpload.value = '';
+            fileName.classList.add('hidden');
+            resetUpload.classList.add('hidden');
+            uploadContainer.classList.add('border-dashed', 'border-gray-200');
+            uploadContainer.classList.remove('border-primary');
+            
+            // 重置图片数据
+            imagesData = [];
+            
+            // 重置UI
+            imageList.innerHTML = '';
+            compressionSettings.classList.add('hidden');
+            imageListSection.classList.add('hidden');
+            infoSection.classList.add('hidden');
+            downloadAllBtn.disabled = true;
+        }
+        
+        // 更新图片列表UI
+        function updateImageListUI() {
+            imageList.innerHTML = '';
+            
+            imagesData.forEach(imageData => {
+                const row = document.createElement('tr');
+                
+                // 文件名
+                const fileNameCell = document.createElement('td');
+                fileNameCell.className = 'px-6 py-4 whitespace-nowrap text-sm text-gray-900';
+                fileNameCell.textContent = imageData.fileName;
+                row.appendChild(fileNameCell);
+                
+                // 原图尺寸
+                const originalDimensionsCell = document.createElement('td');
+                originalDimensionsCell.className = 'px-6 py-4 whitespace-nowrap text-sm text-gray-500';
+                originalDimensionsCell.textContent = `${imageData.original.width} × ${imageData.original.height}`;
+                row.appendChild(originalDimensionsCell);
+                
+                // 原图大小
+                const originalSizeCell = document.createElement('td');
+                originalSizeCell.className = 'px-6 py-4 whitespace-nowrap text-sm text-gray-500';
+                originalSizeCell.textContent = formatFileSize(imageData.original.size);
+                row.appendChild(originalSizeCell);
+                
+                // 压缩后尺寸
+                const compressedDimensionsCell = document.createElement('td');
+                compressedDimensionsCell.className = 'px-6 py-4 whitespace-nowrap text-sm text-gray-500';
+                compressedDimensionsCell.textContent = imageData.compressed ? 
+                    `${imageData.compressed.width} × ${imageData.compressed.height}` : '--';
+                row.appendChild(compressedDimensionsCell);
+                
+                // 压缩后大小
+                const compressedSizeCell = document.createElement('td');
+                compressedSizeCell.className = 'px-6 py-4 whitespace-nowrap text-sm text-gray-500';
+                compressedSizeCell.textContent = imageData.compressed ? 
+                    formatFileSize(imageData.compressed.size) : '--';
+                row.appendChild(compressedSizeCell);
+                
+                // 压缩率
+                const compressionRateCell = document.createElement('td');
+                compressionRateCell.className = 'px-6 py-4 whitespace-nowrap text-sm text-gray-500';
+                if (imageData.compressed) {
+                    const rate = ((1 - imageData.compressed.size / imageData.original.size) * 100).toFixed(1);
+                    compressionRateCell.textContent = `${rate}%`;
+                } else {
+                    compressionRateCell.textContent = '--';
+                }
+                row.appendChild(compressionRateCell);
+                
+                // 状态
+                const statusCell = document.createElement('td');
+                statusCell.className = 'px-6 py-4 whitespace-nowrap text-sm';
+                
+                let statusText = '';
+                let statusClass = '';
+                
+                switch (imageData.status) {
+                    case 'waiting':
+                        statusText = '等待中';
+                        statusClass = 'text-yellow-600';
+                        break;
+                    case 'processing':
+                        statusText = '处理中';
+                        statusClass = 'text-blue-600';
+                        break;
+                    case 'completed':
+                        statusText = '已完成';
+                        statusClass = 'text-green-600';
+                        break;
+                    case 'failed':
+                        statusText = '失败';
+                        statusClass = 'text-red-600';
+                        break;
+                }
+                
+                statusCell.innerHTML = `<span class="${statusClass}">${statusText}</span>`;
+                row.appendChild(statusCell);
+                
+                // 操作
+                const actionCell = document.createElement('td');
+                actionCell.className = 'px-6 py-4 whitespace-nowrap text-sm text-gray-500';
+                
+                if (imageData.compressed) {
+                    const downloadBtn = document.createElement('button');
+                    downloadBtn.className = 'text-primary hover:text-primary/80';
+                    downloadBtn.innerHTML = '<i class="fa fa-download"></i> 下载';
+                    downloadBtn.onclick = () => downloadSingleImage(imageData);
+                    actionCell.appendChild(downloadBtn);
+                } else {
+                    actionCell.textContent = '--';
+                }
+                
+                row.appendChild(actionCell);
+                
+                // 设置行ID以便后续更新
+                row.id = imageData.id;
+                
+                imageList.appendChild(row);
+            });
+            
+            // 检查是否所有图片都已压缩完成
+            const allCompleted = imagesData.every(img => img.status === 'completed');
+            const anyCompleted = imagesData.some(img => img.status === 'completed');
+            
+            downloadAllBtn.disabled = !anyCompleted;
+            
+            if (allCompleted && imagesData.length > 0) {
+                showInfo(`所有 ${imagesData.length} 张图片已压缩完成`, 'info');
+            }
+        }
+        
+        // 显示提示信息
+        function showInfo(message, type = 'info') {
+            infoMessage.textContent = message;
+            infoSection.classList.remove('hidden');
+            
+            // 设置不同类型的样式
+            infoSection.className = '';
+            if (type === 'info') {
+                infoSection.classList.add('bg-blue-50', 'border-l-4', 'border-primary', 'p-4', 'rounded-r-lg', 'mb-10');
+                infoMessage.classList.add('text-blue-700');
+                infoMessage.classList.remove('text-yellow-700', 'text-red-700');
+            } else if (type === 'warning') {
+                infoSection.classList.add('bg-yellow-50', 'border-l-4', 'border-yellow-400', 'p-4', 'rounded-r-lg', 'mb-10');
+                infoMessage.classList.add('text-yellow-700');
+                infoMessage.classList.remove('text-blue-700', 'text-red-700');
+            } else if (type === 'error') {
+                infoSection.classList.add('bg-red-50', 'border-l-4', 'border-red-400', 'p-4', 'rounded-r-lg', 'mb-10');
+                infoMessage.classList.add('text-red-700');
+                infoMessage.classList.remove('text-blue-700', 'text-yellow-700');
+            }
+            
+            // 5秒后自动隐藏
+            setTimeout(() => {
+                infoSection.classList.add('hidden');
+            }, 5000);
+        }
+        
+        // 格式化文件大小
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            else if (bytes < 1048576) return (bytes / 1024).toFixed(2) + ' KB';
+            else return (bytes / 1048576).toFixed(2) + ' MB';
+        }
+        
+        // 计算Base64数据大小
+        function getBase64FileSize(base64String) {
+            // Base64编码的字符串大小计算: (长度 * 3) / 4 - 填充字符数
+            const padding = (base64String.endsWith('==') ? 2 : base64String.endsWith('=') ? 1 : 0);
+            const fileSizeInBytes = (base64String.length * 3 / 4) - padding;
+            return Math.round(fileSizeInBytes);
+        }
+        
+        // 压缩所有图片
+        async function compressAllImages() {
+            if (imagesData.length === 0) return;
+            
+            isProcessing = true;
+            showLoading(true);
+            
+            // 获取用户设置
+            const quality = qualitySlider.value / 100;
+            const format = outputFormat.value;
+            
+            // 重置所有图片的压缩状态
+            imagesData.forEach(imageData => {
+                imageData.compressed = null;
+                imageData.status = 'waiting';
+            });
+            updateImageListUI();
+            
+            // 逐个压缩图片
+            for (let i = 0; i < imagesData.length; i++) {
+                const imageData = imagesData[i];
+                
+                // 更新状态为处理中
+                imageData.status = 'processing';
+                updateImageListUI();
+                
+                try {
+                    // 使用Promise等待单张图片压缩完成
+                    await compressSingleImage(imageData, quality, format);
+                } catch (error) {
+                    imageData.status = 'failed';
+                    showInfo(`压缩图片 "${imageData.fileName}" 失败: ${error.message}`, 'error');
+                    updateImageListUI();
+                }
+            }
+            
+            isProcessing = false;
+            showLoading(false);
+        }
+        
+        // 压缩单张图片
+        function compressSingleImage(imageData, quality, format) {
+            return new Promise((resolve, reject) => {
+                try {
+                    const img = new Image();
+                    img.onload = function() {
+                        // 创建canvas元素
+                        const canvas = document.createElement('canvas');
+                        const ctx = canvas.getContext('2d');
+                        
+                        // 设置初始尺寸为原图尺寸
+                        let width = img.width;
+                        let height = img.height;
+                        
+                        // 首次压缩尝试
+                        canvas.width = width;
+                        canvas.height = height;
+                        ctx.drawImage(img, 0, 0, width, height);
+                        
+                        // 根据格式获取Base64数据
+                        let base64Data;
+                        if (format === 'jpeg') {
+                            base64Data = canvas.toDataURL('image/jpeg', quality);
+                        } else if (format === 'webp') {
+                            base64Data = canvas.toDataURL('image/webp', quality);
+                        } else { // png
+                            // PNG格式不支持quality参数，我们需要通过其他方式压缩
+                            base64Data = canvas.toDataURL('image/png');
+                        }
+                        
+                        // 计算压缩后大小
+                        let compressedSize = getBase64FileSize(base64Data.split(',')[1]);
+                        
+                        // 强制确保压缩后大小小于原图大小
+                        let iterations = 0;
+                        const maxIterations = 20; // 防止无限循环
+                        
+                        // 如果压缩后的大小仍然大于原图，继续压缩
+                        while (compressedSize >= imageData.original.size && iterations < maxIterations) {
+                            iterations++;
+                            
+                            // 每次迭代减小10%的尺寸
+                            width = Math.round(width * 0.9);
+                            height = Math.round(height * 0.9);
+                            
+                            // 确保尺寸不会过小
+                            if (width < 10 || height < 10) break;
+                            
+                            // 重新绘制并压缩
+                            canvas.width = width;
+                            canvas.height = height;
+                            ctx.drawImage(img, 0, 0, width, height);
+                            
+                            if (format === 'jpeg') {
+                                base64Data = canvas.toDataURL('image/jpeg', Math.max(0.1, quality - (iterations * 0.1)));
+                            } else if (format === 'webp') {
+                                base64Data = canvas.toDataURL('image/webp', Math.max(0.1, quality - (iterations * 0.1)));
+                            } else { // png
+                                // 对于PNG，我们通过减小尺寸来压缩
+                                base64Data = canvas.toDataURL('image/png');
+                            }
+                            
+                            compressedSize = getBase64FileSize(base64Data.split(',')[1]);
+                        }
+                        
+                        // 再次绘制图片到最终尺寸的canvas上
+                        canvas.width = width;
+                        canvas.height = height;
+                        ctx.drawImage(img, 0, 0, width, height);
+                        
+                        // 添加水印
+                        let hasWatermark = false;
+                        
+                        // 添加文字水印（如果有水印文字）
+                        const watermarkTexts = [
+                            watermarkText1.value.trim(),
+                            watermarkText2.value.trim(),
+                            watermarkText3.value.trim(),
+                            watermarkText4.value.trim()
+                        ].filter(text => text !== '');
+                        
+                        if (watermarkTexts.length > 0) {
+                            hasWatermark = true;
+                            // 获取水印设置
+                            const textColor = watermarkColor.value;
+                            const sizeLevel = parseInt(watermarkSize.value);
+                            const shadowLevel = parseInt(watermarkShadow.value);
+                            // 阴影固定为灰色
+                            const shadowColor = '#808080';
+                            
+                            // 绘制文字水印
+                            drawTextWatermark(ctx, canvas.width, canvas.height, watermarkTexts, textColor, sizeLevel, shadowLevel, shadowColor, selectedWatermarkPosition);
+                        }
+                        
+                        // 添加图片水印（如果有水印图片）
+                        if (watermarkImageData) {
+                            hasWatermark = true;
+                            
+                            // 同步方式处理图片水印
+                            // 直接使用已加载的水印图片数据
+                            const imgWatermark = new Image();
+                            
+                            // 使用同步方式确保图片加载完成
+                            imgWatermark.onload = function() {
+                                // 获取图片水印设置
+                                const sizeLevel = parseInt(watermarkImageSize.value);
+                                const opacity = parseInt(watermarkImageOpacity.value) / 100;
+                                
+                                // 计算图片大小（增大基础尺寸一倍）
+                                const baseSize = Math.min(canvas.width, canvas.height) * 0.4;
+                                const scale = sizeLevel / 5; // 以中间值5为基准
+                                const imageWidth = baseSize * scale;
+                                const imageHeight = (this.height / this.width) * imageWidth;
+                                
+                                // 计算图片位置
+                                let x, y;
+                                // 使用滑块值作为边距百分比
+                                const marginPercent = parseInt(watermarkImageMargin.value) / 100;
+                                const padding = baseSize * marginPercent; // 边距
+                                
+                                switch (selectedWatermarkImagePosition) {
+                                    case 'top-left':
+                                        x = padding;
+                                        y = padding;
+                                        break;
+                                    case 'top-center':
+                                        x = (canvas.width - imageWidth) / 2;
+                                        y = padding;
+                                        break;
+                                    case 'top-right':
+                                        x = canvas.width - imageWidth - padding;
+                                        y = padding;
+                                        break;
+                                    case 'middle-left':
+                                        x = padding;
+                                        y = (canvas.height - imageHeight) / 2;
+                                        break;
+                                    case 'middle-center':
+                                        x = (canvas.width - imageWidth) / 2;
+                                        y = (canvas.height - imageHeight) / 2;
+                                        break;
+                                    case 'middle-right':
+                                        x = canvas.width - imageWidth - padding;
+                                        y = (canvas.height - imageHeight) / 2;
+                                        break;
+                                    case 'bottom-left':
+                                        x = padding;
+                                        y = canvas.height - imageHeight - padding;
+                                        break;
+                                    case 'bottom-center':
+                                        x = (canvas.width - imageWidth) / 2;
+                                        y = canvas.height - imageHeight - padding;
+                                        break;
+                                    case 'bottom-right':
+                                        x = canvas.width - imageWidth - padding;
+                                        y = canvas.height - imageHeight - padding;
+                                        break;
+                                    default:
+                                        x = canvas.width - imageWidth - padding;
+                                        y = padding;
+                                }
+                                
+                                // 设置透明度
+                                ctx.globalAlpha = opacity;
+                                
+                                // 绘制图片
+                                ctx.drawImage(this, x, y, imageWidth, imageHeight);
+                                
+                                // 重置透明度
+                                ctx.globalAlpha = 1.0;
+                                
+                                // 重新获取带水印的Base64数据
+                                if (format === 'jpeg') {
+                                    base64Data = canvas.toDataURL('image/jpeg', quality);
+                                } else if (format === 'webp') {
+                                    base64Data = canvas.toDataURL('image/webp', quality);
+                                } else { // png
+                                    base64Data = canvas.toDataURL('image/png');
+                                }
+                                
+                                // 重新计算大小
+                                compressedSize = getBase64FileSize(base64Data.split(',')[1]);
+                                
+                                // 存储压缩后的图片数据
+                                imageData.compressed = {
+                                    base64: base64Data,
+                                    width: width,
+                                    height: height,
+                                    size: compressedSize,
+                                    format: format
+                                };
+                                
+                                imageData.status = 'completed';
+                                
+                                // 更新UI
+                                updateImageListUI();
+                                
+                                resolve();
+                            };
+                            
+                            imgWatermark.onerror = function() {
+                                console.error('水印图片加载失败');
+                                // 即使水印图片加载失败，也要继续处理
+                                imageData.compressed = {
+                                    base64: base64Data,
+                                    width: width,
+                                    height: height,
+                                    size: compressedSize,
+                                    format: format
+                                };
+                                
+                                imageData.status = 'completed';
+                                
+                                // 更新UI
+                                updateImageListUI();
+                                
+                                resolve();
+                            };
+                            
+                            // 设置图片源
+                            imgWatermark.src = watermarkImageData.base64;
+                            
+                            // 如果已经加载完成（缓存中），手动触发onload
+                            if (imgWatermark.complete) {
+                                imgWatermark.onload();
+                            }
+                            
+                            // 注意：这里不返回，等待onload回调
+                            return;
+                        }
+                        
+                        // 如果添加了文字水印但没有图片水印，或者没有任何水印
+                        if (hasWatermark || watermarkTexts.length > 0) {
+                            // 重新获取带水印的Base64数据
+                            if (format === 'jpeg') {
+                                base64Data = canvas.toDataURL('image/jpeg', quality);
+                            } else if (format === 'webp') {
+                                base64Data = canvas.toDataURL('image/webp', quality);
+                            } else { // png
+                                base64Data = canvas.toDataURL('image/png');
+                            }
+                            
+                            // 重新计算大小
+                            compressedSize = getBase64FileSize(base64Data.split(',')[1]);
+                        }
+                        
+                        // 存储压缩后的图片数据
+                        imageData.compressed = {
+                            base64: base64Data,
+                            width: width,
+                            height: height,
+                            size: compressedSize,
+                            format: format
+                        };
+                        
+                        imageData.status = 'completed';
+                        
+                        // 更新UI
+                        updateImageListUI();
+                        
+                        resolve();
+                    };
+                    
+                    img.onerror = function() {
+                        reject(new Error('图片加载失败'));
+                    };
+                    
+                    img.src = imageData.original.base64;
+                } catch (error) {
+                    reject(error);
+                }
+            });
+        }
+        
+        // 绘制文字水印
+        function drawTextWatermark(ctx, canvasWidth, canvasHeight, texts, textColor, sizeLevel, shadowLevel, shadowColor, position) {
+            // 根据尺寸级别计算字体大小（进一步缩小）
+            const baseFontSize = Math.min(canvasWidth, canvasHeight) * 0.008;
+            const fontSize = baseFontSize * sizeLevel;            
+            // 设置字体
+            ctx.font = `${fontSize}px Arial`;
+            
+            // 计算文本高度（包括行间距）
+            const lineHeight = fontSize * 1.2;
+            const totalTextHeight = texts.length * lineHeight;
+            
+            // 计算文本总宽度
+            let maxTextWidth = 0;
+            texts.forEach(text => {
+                const metrics = ctx.measureText(text);
+                maxTextWidth = Math.max(maxTextWidth, metrics.width);
+            });
+            
+            // 根据位置计算文本起始坐标
+            let x, y;
+            const padding = fontSize; // 边距
+            
+            switch (position) {
+                case 'top-left':
+                    x = padding;
+                    y = fontSize + padding;
+                    break;
+                case 'top-center':
+                    x = (canvasWidth - maxTextWidth) / 2;
+                    y = fontSize + padding;
+                    break;
+                case 'top-right':
+                    x = canvasWidth - maxTextWidth - padding;
+                    y = fontSize + padding;
+                    break;
+                case 'middle-left':
+                    x = padding;
+                    y = (canvasHeight - totalTextHeight) / 2 + fontSize;
+                    break;
+                case 'middle-center':
+                    x = (canvasWidth - maxTextWidth) / 2;
+                    y = (canvasHeight - totalTextHeight) / 2 + fontSize;
+                    break;
+                case 'middle-right':
+                    x = canvasWidth - maxTextWidth - padding;
+                    y = (canvasHeight - totalTextHeight) / 2 + fontSize;
+                    break;
+                case 'bottom-left':
+                    x = padding;
+                    y = canvasHeight - totalTextHeight + fontSize - padding;
+                    break;
+                case 'bottom-center':
+                    x = (canvasWidth - maxTextWidth) / 2;
+                    y = canvasHeight - totalTextHeight + fontSize - padding;
+                    break;
+                case 'bottom-right':
+                    x = canvasWidth - maxTextWidth - padding;
+                    y = canvasHeight - totalTextHeight + fontSize - padding;
+                    break;
+                default:
+                    x = (canvasWidth - maxTextWidth) / 2;
+                    y = (canvasHeight - totalTextHeight) / 2 + fontSize;
+            }
+            
+            // 设置文字阴影（根据滑块值，固定为灰色）
+            ctx.shadowColor = shadowColor;
+            ctx.shadowBlur = fontSize * (shadowLevel / 100);
+            ctx.shadowOffsetX = fontSize * (shadowLevel / 200);
+            ctx.shadowOffsetY = fontSize * (shadowLevel / 200);
+            
+            // 设置文字颜色
+            ctx.fillStyle = textColor;
+            
+            // 绘制每行文字
+            texts.forEach((text, index) => {
+                ctx.fillText(text, x, y + index * lineHeight);
+            });
+            
+            // 重置阴影设置，避免影响后续绘制
+            ctx.shadowColor = 'transparent';
+            ctx.shadowBlur = 0;
+            ctx.shadowOffsetX = 0;
+            ctx.shadowOffsetY = 0;
+        }
+        
+        // 绘制图片水印
+        function drawImageWatermark(ctx, canvasWidth, canvasHeight, imageData, sizeLevel, opacity, position) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = function() {
+                    // 计算图片大小
+                    const baseSize = Math.min(canvasWidth, canvasHeight) * 0.15;
+                    const scale = sizeLevel / 3; // 以中间值3为基准
+                    const imageWidth = baseSize * scale;
+                    const imageHeight = (img.height / img.width) * imageWidth;
+                    
+                    // 计算图片位置
+                    let x, y;
+                    const padding = baseSize * 0.1; // 边距
+                    
+                    switch (position) {
+                        case 'top-left':
+                            x = padding;
+                            y = padding;
+                            break;
+                        case 'top-center':
+                            x = (canvasWidth - imageWidth) / 2;
+                            y = padding;
+                            break;
+                        case 'top-right':
+                            x = canvasWidth - imageWidth - padding;
+                            y = padding;
+                            break;
+                        case 'middle-left':
+                            x = padding;
+                            y = (canvasHeight - imageHeight) / 2;
+                            break;
+                        case 'middle-center':
+                            x = (canvasWidth - imageWidth) / 2;
+                            y = (canvasHeight - imageHeight) / 2;
+                            break;
+                        case 'middle-right':
+                            x = canvasWidth - imageWidth - padding;
+                            y = (canvasHeight - imageHeight) / 2;
+                            break;
+                        case 'bottom-left':
+                            x = padding;
+                            y = canvasHeight - imageHeight - padding;
+                            break;
+                        case 'bottom-center':
+                            x = (canvasWidth - imageWidth) / 2;
+                            y = canvasHeight - imageHeight - padding;
+                            break;
+                        case 'bottom-right':
+                            x = canvasWidth - imageWidth - padding;
+                            y = canvasHeight - imageHeight - padding;
+                            break;
+                        default:
+                            x = canvasWidth - imageWidth - padding;
+                            y = padding;
+                    }
+                    
+                    // 设置透明度
+                    ctx.globalAlpha = opacity;
+                    
+                    // 绘制图片
+                    ctx.drawImage(img, x, y, imageWidth, imageHeight);
+                    
+                    // 重置透明度
+                    ctx.globalAlpha = 1.0;
+                    
+                    resolve();
+                };
+                img.src = imageData.base64;
+            });
+        }
+        
+        // 下载单张压缩后的图片
+        function downloadSingleImage(imageData) {
+            if (!imageData.compressed) return;
+            
+            const link = document.createElement('a');
+            link.href = imageData.compressed.base64;
+            
+            // 生成文件名
+            const originalName = imageData.fileName.split('.').slice(0, -1).join('.');
+            link.download = `${originalName}_compressed.${imageData.compressed.format}`;
+            
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
+            showInfo(`图片 "${imageData.fileName}" 已下载`, 'info');
+        }
+        
+        // 下载所有压缩后的图片
+        function downloadAllCompressedImages() {
+            const compressedImages = imagesData.filter(img => img.compressed);
+            
+            if (compressedImages.length === 0) {
+                showInfo('没有可下载的压缩图片', 'warning');
+                return;
+            }
+            
+            // 如果只有一张图片，直接下载
+            if (compressedImages.length === 1) {
+                downloadSingleImage(compressedImages[0]);
+                return;
+            }
+            
+            // 如果有多张图片，创建一个ZIP文件下载
+            // 注意：由于浏览器端创建ZIP需要额外的库，这里我们简化为逐个下载
+            showInfo(`开始下载 ${compressedImages.length} 张压缩图片`, 'info');
+            
+            // 逐个下载图片，添加延迟避免浏览器阻塞
+            compressedImages.forEach((imageData, index) => {
+                setTimeout(() => {
+                    downloadSingleImage(imageData);
+                    
+                    // 如果是最后一张图片
+                    if (index === compressedImages.length - 1) {
+                        showInfo('所有压缩图片已下载完成', 'info');
+                    }
+                }, index * 500); // 每张图片间隔500ms
+            });
+        }
+        
+        // 显示/隐藏加载动画
+        function showLoading(show) {
+            if (show) {
+                loadingOverlay.classList.remove('hidden');
+            } else {
+                loadingOverlay.classList.add('hidden');
+            }
+        }
+    </script>
+
+</body></html>
